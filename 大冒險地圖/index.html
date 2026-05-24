@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>大冒險地圖</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #0a0a1a;
+            --card-bg: rgba(255,255,255,0.06);
+            --card-border: rgba(255,255,255,0.12);
+            --text: #f0f0f0;
+            --text-dim: #888;
+            --accent: #7c5cfc;
+            --accent-glow: rgba(124,92,252,0.4);
+            --green: #34d399;
+            --green-glow: rgba(52,211,153,0.3);
+            --gold: #fbbf24;
+            --gold-glow: rgba(251,191,36,0.3);
+            --red: #f87171;
+            --red-glow: rgba(248,113,113,0.3);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            overflow-x: hidden;
+        }
+
+        /* 星空背景 */
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background:
+                radial-gradient(1px 1px at 20% 30%, rgba(255,255,255,0.5), transparent),
+                radial-gradient(1px 1px at 40% 70%, rgba(255,255,255,0.4), transparent),
+                radial-gradient(1px 1px at 60% 20%, rgba(255,255,255,0.3), transparent),
+                radial-gradient(1px 1px at 80% 50%, rgba(255,255,255,0.5), transparent),
+                radial-gradient(1.5px 1.5px at 10% 80%, rgba(255,255,255,0.6), transparent),
+                radial-gradient(1px 1px at 70% 90%, rgba(255,255,255,0.4), transparent),
+                radial-gradient(1.5px 1.5px at 50% 10%, rgba(255,255,255,0.5), transparent),
+                radial-gradient(1px 1px at 90% 40%, rgba(255,255,255,0.3), transparent),
+                radial-gradient(600px 600px at 50% 0%, rgba(124,92,252,0.08), transparent);
+            pointer-events: none;
+            z-index: -1;
+        }
+
+        .container {
+            position: relative;
+            z-index: 2;
+            width: 100%;
+            max-width: 700px;
+        }
+
+        /* 右上角資訊區 */
+        .top-info {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            background: rgba(10, 10, 26, 0.8);
+            padding: 10px 20px;
+            border-radius: 12px;
+            border: 1px solid var(--card-border);
+            z-index: 100;
+        }
+
+        .cert-count {
+            color: var(--text-dim);
+            font-size: 1.1em;
+        }
+        .cert-count strong {
+            color: var(--gold);
+            font-size: 1.3em;
+        }
+
+        .reset-btn {
+            background: rgba(255,255,255,0.08);
+            border: 1px solid rgba(255,255,255,0.15);
+            color: var(--text-dim);
+            padding: 8px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.9em;
+            font-family: inherit;
+            transition: all 0.2s;
+        }
+        .reset-btn:hover {
+            background: rgba(248,113,113,0.15);
+            color: var(--red);
+            border-color: var(--red);
+        }
+
+        /* 開場封面 */
+        #cover-screen {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background-color: #000;
+            background-image: url('cover.png');
+            background-size: cover;
+            background-position: center;
+            z-index: 9999;
+            cursor: pointer;
+            transition: opacity 0.8s ease;
+        }
+        
+        #cover-screen.fade-out {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        /* 大地圖容器 */
+        .map-container {
+            position: relative;
+            width: 100%;
+            max-width: 1200px;
+            aspect-ratio: 1672 / 941;
+            margin: 0 auto;
+            border-radius: 20px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+            overflow: hidden;
+            z-index: 2;
+        }
+
+        .map-bg {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            display: block;
+        }
+
+        /* 熱區 */
+        .hotspot {
+            position: absolute;
+            background: rgba(255,255,255,0.0);
+            border-radius: 20px;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            text-decoration: none;
+        }
+        .hotspot:hover {
+            background: rgba(255,255,255,0.15);
+            box-shadow: 0 0 20px rgba(255,255,255,0.3);
+        }
+
+        /* 預估座標 (後續可微調) */
+        #hotspot-1 { top: 15%; left: 10%; width: 25%; height: 25%; } /* 朝代 */
+        #hotspot-2 { top: 15%; left: 65%; width: 25%; height: 25%; } /* 成語 */
+        #hotspot-3 { top: 60%; left: 15%; width: 25%; height: 25%; } /* 怪獸 */
+        #hotspot-gate { top: 50%; left: 40%; width: 20%; height: 35%; } /* 中央大門 */
+
+        /* 過關印章 */
+        .stamp {
+            position: absolute;
+            font-size: 3vw;
+            color: #34d399;
+            text-shadow: 0 2px 10px rgba(0,0,0,0.8);
+            font-weight: 900;
+            display: none;
+            bottom: 10%;
+            right: 10%;
+            transform: rotate(-15deg);
+        }
+        .hotspot.completed .stamp {
+            display: block;
+            animation: stampPop 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        @keyframes stampPop {
+            0% { transform: scale(3) rotate(-30deg); opacity: 0; }
+            100% { transform: scale(1) rotate(-15deg); opacity: 1; }
+        }
+
+        /* ===== 通關大門 Modal ===== */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.85);
+            z-index: 5000;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        .modal-overlay.active { display: flex; }
+
+        .gate-modal {
+            background: linear-gradient(145deg, #1a1a2e, #16213e);
+            border: 1px solid var(--card-border);
+            border-radius: 20px;
+            width: 100%;
+            max-width: 520px;
+            padding: 30px;
+            position: relative;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+        }
+
+        .gate-modal h2 {
+            text-align: center;
+            font-size: 1.8em;
+            margin-bottom: 8px;
+            background: linear-gradient(135deg, #fbbf24, #f59e0b);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .gate-modal .subtitle {
+            text-align: center;
+            color: var(--text-dim);
+            margin-bottom: 24px;
+            font-size: 0.95em;
+        }
+
+        .close-modal {
+            position: absolute;
+            top: 12px; right: 16px;
+            background: none;
+            border: none;
+            color: var(--text-dim);
+            font-size: 1.5em;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .close-modal:hover { color: var(--text); }
+
+        /* 凹槽區 */
+        .slots-area {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            margin-bottom: 24px;
+        }
+
+        .slot {
+            aspect-ratio: 1;
+            border: 2px dashed rgba(255,255,255,0.2);
+            border-radius: 14px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.3s;
+            position: relative;
+        }
+        .slot .slot-label {
+            font-size: 0.85em;
+            color: var(--text-dim);
+        }
+        .slot .slot-icon {
+            font-size: 2em;
+            opacity: 0.3;
+        }
+        .slot.drag-over {
+            border-color: var(--accent);
+            background: rgba(124,92,252,0.1);
+            box-shadow: inset 0 0 20px var(--accent-glow);
+        }
+        .slot.filled {
+            border-color: var(--green);
+            border-style: solid;
+            background: rgba(52,211,153,0.08);
+        }
+        .slot.filled .slot-icon {
+            opacity: 1;
+            filter: drop-shadow(0 0 8px var(--green-glow));
+        }
+        .slot.error-flash {
+            animation: slotError 0.4s;
+        }
+        @keyframes slotError {
+            0%, 100% { border-color: rgba(255,255,255,0.2); background: transparent; }
+            50% { border-color: var(--red); background: rgba(248,113,113,0.1); }
+        }
+
+        /* 背包區 */
+        .backpack-area {
+            background: rgba(255,255,255,0.04);
+            border: 1px solid var(--card-border);
+            border-radius: 14px;
+            padding: 16px;
+            min-height: 100px;
+        }
+        .backpack-title {
+            font-size: 0.9em;
+            color: var(--text-dim);
+            margin-bottom: 12px;
+        }
+        .backpack-items {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .cert-badge {
+            width: 80px;
+            height: 80px;
+            border-radius: 14px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            cursor: grab;
+            transition: all 0.2s;
+            user-select: none;
+            touch-action: none;
+            font-size: 0.75em;
+            font-weight: 700;
+        }
+        .cert-badge .badge-icon { font-size: 2.4em; margin-bottom: 2px; }
+
+        .cert-badge[data-cert="dynasty"] {
+            background: linear-gradient(135deg, rgba(251,191,36,0.15), rgba(245,158,11,0.1));
+            border: 1px solid rgba(251,191,36,0.4);
+            color: var(--gold);
+        }
+        .cert-badge[data-cert="idiom"] {
+            background: linear-gradient(135deg, rgba(248,113,113,0.15), rgba(239,68,68,0.1));
+            border: 1px solid rgba(248,113,113,0.4);
+            color: var(--red);
+        }
+        .cert-badge[data-cert="warrior"] {
+            background: linear-gradient(135deg, rgba(124,92,252,0.15), rgba(167,139,250,0.1));
+            border: 1px solid rgba(124,92,252,0.4);
+            color: #a78bfa;
+        }
+
+        .cert-badge:active {
+            cursor: grabbing;
+            transform: scale(1.08);
+        }
+        .cert-badge.dragging {
+            opacity: 0.5;
+            transform: scale(0.9);
+        }
+
+        .empty-msg {
+            color: var(--text-dim);
+            font-size: 0.9em;
+            text-align: center;
+            padding: 16px;
+        }
+
+        /* 觸控拖曳替身 */
+        .touch-ghost {
+            position: fixed;
+            pointer-events: none;
+            z-index: 9999;
+            opacity: 0.9;
+            transform: scale(1.1);
+        }
+
+        /* ===== 通關畫面 ===== */
+        .victory-screen {
+            display: none;
+            text-align: center;
+        }
+        .victory-screen.active { display: block; }
+
+        .victory-screen h1 {
+            font-size: 3em;
+            margin-bottom: 10px;
+            background: linear-gradient(135deg, #fbbf24, #f59e0b, #fbbf24);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .victory-screen .time-display {
+            font-size: 1.4em;
+            color: var(--text-dim);
+            margin: 20px 0;
+        }
+        .victory-screen .time-display strong {
+            color: var(--gold);
+            font-size: 1.3em;
+        }
+
+        .victory-badges {
+            display: flex;
+            justify-content: center;
+            gap: 16px;
+            margin: 24px 0;
+        }
+        .victory-badge {
+            width: 90px;
+            height: 90px;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 2.8em;
+            border: 3px solid var(--gold);
+            background: rgba(251,191,36,0.08);
+            animation: badgePop 0.5s ease-out backwards;
+        }
+        .victory-badge:nth-child(2) { animation-delay: 0.2s; }
+        .victory-badge:nth-child(3) { animation-delay: 0.4s; }
+        @keyframes badgePop {
+            0% { transform: scale(0) rotate(-180deg); opacity: 0; }
+            100% { transform: scale(1) rotate(0); opacity: 1; }
+        }
+
+        .restart-btn {
+            background: linear-gradient(135deg, var(--accent), #a78bfa);
+            border: none;
+            color: white;
+            padding: 14px 40px;
+            border-radius: 12px;
+            font-size: 1.2em;
+            font-weight: 700;
+            font-family: inherit;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-top: 10px;
+        }
+        .restart-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 8px 25px var(--accent-glow);
+        }
+
+        /* 彩帶效果 */
+        .confetti-container {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            pointer-events: none;
+            z-index: 10000;
+            overflow: hidden;
+        }
+        .confetti {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            top: -20px;
+            animation: confettiFall linear forwards;
+        }
+        @keyframes confettiFall {
+            0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+        }
+
+        /* RWD */
+        @media (max-width: 500px) {
+            .header h1 { font-size: 2em; }
+            .stages-grid { grid-template-columns: repeat(3, 1fr); gap: 10px; }
+            .stage-card { padding: 18px 10px; }
+            .stage-icon { font-size: 2.5em; }
+            .stage-name { font-size: 0.95em; }
+            .gate-btn { padding: 14px 30px; font-size: 1.1em; }
+            .gate-modal { padding: 20px; }
+            .cert-badge { width: 65px; height: 65px; }
+            .cert-badge .badge-icon { font-size: 1.8em; }
+            .slot { min-height: 80px; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 開場封面 -->
+    <div id="cover-screen" onclick="hideCover()"></div>
+
+    <!-- 右上角資訊區 -->
+    <div class="top-info">
+        <div class="cert-count">持有：<strong id="cert-total">0</strong> / 3</div>
+        <button class="reset-btn" onclick="resetProgress()">🔄 清除進度</button>
+    </div>
+
+    <!-- 地圖主體 -->
+    <div class="container" id="main-screen" style="max-width: 1200px; padding-top: 60px;">
+        <div class="map-container">
+            <img src="map-bg.png" class="map-bg" alt="大地圖">
+            
+            <a href="../示範1_朝代配對/index.html" class="hotspot" id="hotspot-1">
+                <div class="stamp">✅</div>
+            </a>
+            <a href="../示範2_成語填字/index.html" class="hotspot" id="hotspot-2">
+                <div class="stamp">✅</div>
+            </a>
+            <a href="../示範3_打怪RPG/index.html" class="hotspot" id="hotspot-3">
+                <div class="stamp">✅</div>
+            </a>
+            <div class="hotspot" id="hotspot-gate" onclick="openGateModal()"></div>
+        </div>
+    </div>
+
+    <!-- 通關大門 Modal -->
+    <div class="modal-overlay" id="gate-modal">
+        <div class="gate-modal">
+            <button class="close-modal" onclick="closeGateModal()">✕</button>
+            <h2>🏛️ 通關大門</h2>
+            <p class="subtitle">將憑證拖曳到對應的凹槽中</p>
+
+            <div class="slots-area">
+                <div class="slot" id="slot-dynasty" data-expect="dynasty">
+                    <span class="slot-icon">🎴</span>
+                    <span class="slot-label">朝代</span>
+                </div>
+                <div class="slot" id="slot-idiom" data-expect="idiom">
+                    <span class="slot-icon">📝</span>
+                    <span class="slot-label">成語</span>
+                </div>
+                <div class="slot" id="slot-warrior" data-expect="warrior">
+                    <span class="slot-icon">⚔️</span>
+                    <span class="slot-label">勇者</span>
+                </div>
+            </div>
+
+            <div class="backpack-area">
+                <div class="backpack-title">🎒 我的背包</div>
+                <div class="backpack-items" id="backpack-items">
+                    <!-- 動態生成 -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 通關畫面 -->
+    <div class="container victory-screen" id="victory-screen">
+        <h1>🏆 冒險完成！</h1>
+        <div class="victory-badges">
+            <div class="victory-badge">🎴</div>
+            <div class="victory-badge">📝</div>
+            <div class="victory-badge">⚔️</div>
+        </div>
+        <div class="time-display">
+            總冒險時長：<strong id="adventure-time">--</strong>
+        </div>
+        <button class="restart-btn" onclick="restartAdventure()">🔄 再次冒險</button>
+    </div>
+
+    <div class="confetti-container" id="confetti-container"></div>
+
+    <script>
+        // ===== 憑證定義 =====
+        const CERTS = [
+            { key: 'cert_dynasty', name: '朝代之印', cert: 'dynasty', icon: '🎴' },
+            { key: 'cert_idiom',   name: '成語之印', cert: 'idiom',   icon: '📝' },
+            { key: 'cert_warrior', name: '勇者之印', cert: 'warrior', icon: '⚔️' }
+        ];
+
+        // ===== 初始化 =====
+        window.onload = () => {
+            // 開場封面邏輯
+            if (!sessionStorage.getItem('cover_shown')) {
+                document.getElementById('cover-screen').style.display = 'block';
+            } else {
+                document.getElementById('cover-screen').style.display = 'none';
+            }
+
+            // 記錄冒險起始時間
+            if (!localStorage.getItem('adventure_start')) {
+                localStorage.setItem('adventure_start', Date.now().toString());
+            }
+            updateUI();
+        };
+
+        function hideCover() {
+            const cover = document.getElementById('cover-screen');
+            cover.classList.add('fade-out');
+            sessionStorage.setItem('cover_shown', 'true');
+            setTimeout(() => {
+                cover.style.display = 'none';
+            }, 800);
+        }
+
+        function updateUI() {
+            let total = 0;
+            CERTS.forEach((c, i) => {
+                const has = localStorage.getItem(c.key) === 'true';
+                const hotspot = document.getElementById('hotspot-' + (i + 1));
+                if (has) {
+                    total++;
+                    hotspot.classList.add('completed');
+                } else {
+                    hotspot.classList.remove('completed');
+                }
+            });
+            document.getElementById('cert-total').textContent = total;
+        }
+
+        function resetProgress() {
+            if (!confirm('確定要清除所有進度嗎？')) return;
+            CERTS.forEach(c => localStorage.removeItem(c.key));
+            localStorage.removeItem('adventure_start');
+            localStorage.setItem('adventure_start', Date.now().toString());
+            sessionStorage.removeItem('cover_shown');
+            location.reload();
+        }
+
+        // ===== 通關大門 Modal =====
+        let filledSlots = {};
+
+        function openGateModal() {
+            filledSlots = {};
+            // 重設凹槽
+            document.querySelectorAll('.slot').forEach(s => {
+                s.classList.remove('filled');
+                s.querySelector('.slot-icon').style.opacity = '0.3';
+            });
+            // 生成背包
+            renderBackpack();
+            document.getElementById('gate-modal').classList.add('active');
+        }
+
+        function closeGateModal() {
+            document.getElementById('gate-modal').classList.remove('active');
+        }
+
+        function renderBackpack() {
+            const container = document.getElementById('backpack-items');
+            container.innerHTML = '';
+
+            const owned = CERTS.filter(c => localStorage.getItem(c.key) === 'true');
+
+            if (owned.length === 0) {
+                container.innerHTML = '<div class="empty-msg">還沒有任何憑證，去完成關卡吧！</div>';
+                return;
+            }
+
+            owned.forEach(c => {
+                // 如果已經放入凹槽就不再顯示
+                if (filledSlots[c.cert]) return;
+
+                const badge = document.createElement('div');
+                badge.className = 'cert-badge';
+                badge.dataset.cert = c.cert;
+                badge.innerHTML = `<span class="badge-icon">${c.icon}</span>${c.name}`;
+                badge.draggable = true;
+
+                // 桌機拖曳
+                badge.addEventListener('dragstart', (e) => {
+                    e.dataTransfer.setData('text/plain', c.cert);
+                    badge.classList.add('dragging');
+                });
+                badge.addEventListener('dragend', () => {
+                    badge.classList.remove('dragging');
+                });
+
+                // 觸控拖曳
+                let ghost = null;
+                badge.addEventListener('touchstart', (e) => {
+                    const touch = e.touches[0];
+                    ghost = badge.cloneNode(true);
+                    ghost.classList.add('touch-ghost');
+                    ghost.style.width = badge.offsetWidth + 'px';
+                    ghost.style.height = badge.offsetHeight + 'px';
+                    ghost.style.left = (touch.clientX - badge.offsetWidth / 2) + 'px';
+                    ghost.style.top = (touch.clientY - badge.offsetHeight / 2) + 'px';
+                    document.body.appendChild(ghost);
+                    badge.classList.add('dragging');
+                    e.preventDefault();
+                }, { passive: false });
+
+                badge.addEventListener('touchmove', (e) => {
+                    if (!ghost) return;
+                    const touch = e.touches[0];
+                    ghost.style.left = (touch.clientX - badge.offsetWidth / 2) + 'px';
+                    ghost.style.top = (touch.clientY - badge.offsetHeight / 2) + 'px';
+                    // 高亮最近的凹槽
+                    document.querySelectorAll('.slot').forEach(s => s.classList.remove('drag-over'));
+                    const el = document.elementFromPoint(touch.clientX, touch.clientY);
+                    const slot = el ? el.closest('.slot') : null;
+                    if (slot && !slot.classList.contains('filled')) {
+                        slot.classList.add('drag-over');
+                    }
+                    e.preventDefault();
+                }, { passive: false });
+
+                badge.addEventListener('touchend', (e) => {
+                    if (!ghost) return;
+                    const touch = e.changedTouches[0];
+                    ghost.remove();
+                    ghost = null;
+                    badge.classList.remove('dragging');
+                    document.querySelectorAll('.slot').forEach(s => s.classList.remove('drag-over'));
+
+                    const el = document.elementFromPoint(touch.clientX, touch.clientY);
+                    const slot = el ? el.closest('.slot') : null;
+                    if (slot) {
+                        handleSlotDrop(slot, c.cert);
+                    }
+                });
+
+                container.appendChild(badge);
+            });
+
+            // 如果全部都放進凹槽了
+            if (container.children.length === 0) {
+                container.innerHTML = '<div class="empty-msg">所有憑證已放入凹槽</div>';
+            }
+        }
+
+        // 凹槽 drag events (桌機)
+        document.querySelectorAll('.slot').forEach(slot => {
+            slot.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                if (!slot.classList.contains('filled')) {
+                    slot.classList.add('drag-over');
+                }
+            });
+            slot.addEventListener('dragleave', () => {
+                slot.classList.remove('drag-over');
+            });
+            slot.addEventListener('drop', (e) => {
+                e.preventDefault();
+                slot.classList.remove('drag-over');
+                const cert = e.dataTransfer.getData('text/plain');
+                handleSlotDrop(slot, cert);
+            });
+        });
+
+        function handleSlotDrop(slot, cert) {
+            const expected = slot.dataset.expect;
+            if (slot.classList.contains('filled')) return;
+
+            if (cert === expected) {
+                // 正確
+                slot.classList.add('filled');
+                slot.querySelector('.slot-icon').style.opacity = '1';
+                filledSlots[cert] = true;
+                renderBackpack();
+
+                // 檢查是否全部完成
+                if (Object.keys(filledSlots).length === 3) {
+                    setTimeout(() => {
+                        closeGateModal();
+                        showVictoryScreen();
+                    }, 600);
+                }
+            } else {
+                // 錯誤
+                slot.classList.add('error-flash');
+                setTimeout(() => slot.classList.remove('error-flash'), 400);
+            }
+        }
+
+        // ===== 通關畫面 =====
+        function showVictoryScreen() {
+            document.getElementById('main-screen').style.display = 'none';
+            const vs = document.getElementById('victory-screen');
+            vs.classList.add('active');
+
+            // 計算冒險時長
+            const start = parseInt(localStorage.getItem('adventure_start') || Date.now());
+            const elapsed = Date.now() - start;
+            const mins = Math.floor(elapsed / 60000);
+            const secs = Math.floor((elapsed % 60000) / 1000);
+            document.getElementById('adventure-time').textContent = `${mins} 分 ${secs} 秒`;
+
+            // 彩帶效果
+            launchConfetti();
+        }
+
+        function launchConfetti() {
+            const container = document.getElementById('confetti-container');
+            container.style.display = 'block';
+            const colors = ['#fbbf24', '#7c5cfc', '#34d399', '#f87171', '#a78bfa', '#60a5fa', '#fb923c'];
+            for (let i = 0; i < 60; i++) {
+                const piece = document.createElement('div');
+                piece.className = 'confetti';
+                piece.style.left = Math.random() * 100 + '%';
+                piece.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                piece.style.width = (6 + Math.random() * 8) + 'px';
+                piece.style.height = (6 + Math.random() * 8) + 'px';
+                piece.style.borderRadius = Math.random() > 0.5 ? '50%' : '2px';
+                piece.style.animationDuration = (2 + Math.random() * 3) + 's';
+                piece.style.animationDelay = Math.random() * 2 + 's';
+                container.appendChild(piece);
+            }
+            setTimeout(() => { container.innerHTML = ''; container.style.display = 'none'; }, 6000);
+        }
+
+        function restartAdventure() {
+            CERTS.forEach(c => localStorage.removeItem(c.key));
+            localStorage.removeItem('adventure_start');
+            sessionStorage.removeItem('cover_shown');
+            location.reload();
+        }
+    </script>
+</body>
+</html>
